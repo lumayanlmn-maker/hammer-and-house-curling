@@ -88,6 +88,30 @@ export function drawArena(ctx, time) {
   ctx.fillStyle = '#1a365d'; ctx.beginPath(); ctx.arc(btn.x, btn.y, 4, 0, Math.PI * 2); ctx.fill();
 }
 
+// Blue-ice marker under every frozen guard: a bright frozen patch, a
+// crystalline ring and a snowflake, so last end's house stones read at a
+// glance as immovable guards rather than stones in play.
+export function drawFrozenIce(ctx, stones, time = 0) {
+  for (const s of stones) {
+    if (!s.live || !s.frozen) continue;
+    const p = project(s.x, s.y), r = Math.max(20, SHEET.stoneR * p.scale * 2.5);
+    const patch = ctx.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
+    patch.addColorStop(0, 'rgba(64,180,255,.85)');
+    patch.addColorStop(0.62, 'rgba(30,130,240,.55)');
+    patch.addColorStop(1, 'rgba(30,130,240,0)');
+    ctx.fillStyle = patch;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(190,235,255,${0.75 + 0.25 * Math.sin(time * 3 + s.x * 4)})`;
+    ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 0.82, r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#eaf7ff'; ctx.font = `900 ${Math.max(13, r * 0.55)}px system-ui`;
+    ctx.textAlign = 'center';
+    ctx.fillText('❄', p.x + r * 0.78, p.y - r * 0.28);
+    ctx.textAlign = 'left';
+  }
+}
+
 export function drawBrushTrail(ctx, stones) {
   for (const s of stones) for (const p of s.trail) {
     const q = project(p.x, p.y);
@@ -124,6 +148,15 @@ export function drawStone(ctx, s, highlight) {
   ctx.stroke();
   ctx.fillStyle = color;
   ctx.beginPath(); ctx.ellipse(top.x, top.y - r * 0.08, r * 0.34, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+  if (s.frozen) {
+    // Frost shell over the granite: pale blue dome, icy rim, snow cap.
+    ctx.fillStyle = 'rgba(150,215,255,.48)';
+    ctx.beginPath(); ctx.ellipse(top.x, top.y, r * 1.02, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#bfe9ff'; ctx.lineWidth = Math.max(2, r * 0.14);
+    ctx.beginPath(); ctx.ellipse(base.x, base.y, r * 1.08, r * 0.54, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.beginPath(); ctx.ellipse(top.x - r * 0.28, top.y - r * 0.3, r * 0.34, r * 0.13, -0.35, 0, Math.PI * 2); ctx.fill();
+  }
   if (highlight) {
     ctx.strokeStyle = '#57c7ff'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(base.x, base.y, r * 1.45, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();

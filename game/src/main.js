@@ -1,10 +1,12 @@
 // Hammer & House: a complete 3D curling match — you (red) vs the CPU skip
 // (yellow), 4 ends, 6 stones each per end, hammer to the team that did not
-// score. Aim with the mouse, hold to set weight, A/D for curl, sweep with
-// SPACE or by scrubbing the mouse while your stone runs.
-import { SHEET, makeStone, stepStone, collide, anyMoving, scoreEnd, speed, weightFor } from './physics.js';
+// score. Twist: stones resting in the house when an end finishes freeze
+// into immovable guards on blue ice for the next end. Aim with the mouse,
+// hold to set weight, A/D for curl, sweep with SPACE or by scrubbing the
+// mouse while your stone runs.
+import { SHEET, makeStone, stepStone, collide, anyMoving, scoreEnd, speed, weightFor, frozenGuardsFrom } from './physics.js';
 import { planShot } from './ai.js';
-import { drawArena, drawStone, drawSweepers, drawBrushTrail, drawAim, project, W, H } from './render3d.js';
+import { drawArena, drawStone, drawSweepers, drawBrushTrail, drawFrozenIce, drawAim, project, W, H } from './render3d.js';
 import { startRumble, setRumble, stopRumble, clack, cheer, toggleMute } from './audio.js';
 
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
@@ -19,18 +21,23 @@ const G = {
   hammer: 'you', turn: 'you', thrown: { you: 0, cpu: 0 }, active: null,
   aimAngle: 0, spin: 1, charging: false, power: 0, powerDir: 1,
   sweeping: false, message: '', messageUntil: 0, aiTimer: 0, endTimer: 0,
-  paused: false, help: false, time: 0, lastMouseX: 0, scrub: 0,
+  paused: false, help: false, time: 0, lastMouseX: 0, scrub: 0, frozenNext: [],
 };
 function say(msg, secs = 3.2) { G.message = msg; G.messageUntil = G.time + secs; }
 function stonesLeft(team) { return STONES_EACH - G.thrown[team]; }
 function newEnd() {
-  G.stones = []; G.thrown = { you: 0, cpu: 0 }; G.active = null;
+  // Last end's house stones return as frozen guards on blue ice.
+  G.stones = G.frozenNext; G.frozenNext = [];
+  G.thrown = { you: 0, cpu: 0 }; G.active = null;
   G.turn = G.hammer === 'you' ? 'cpu' : 'you';   // hammer throws last
   G.state = 'aim'; G.aiTimer = 1.1;
-  say(`End ${G.end} — ${G.hammer === 'you' ? 'you have' : 'CPU has'} the hammer 🔨`, 3.6);
+  const frozen = G.stones.filter(s => s.frozen).length;
+  say(`End ${G.end} — ${G.hammer === 'you' ? 'you have' : 'CPU has'} the hammer 🔨` +
+    (frozen ? ` · ❄ ${frozen} frozen guard${frozen > 1 ? 's' : ''} on blue ice!` : ''), 3.8);
 }
 function newMatch() {
   G.score = { you: 0, cpu: 0 }; G.endsWon = []; G.end = 1; G.hammer = 'you';
+  G.frozenNext = [];
   newEnd();
 }
 function release(team, angle, spd, spin) {
@@ -53,13 +60,20 @@ function finishShot() {
 }
 function finishEnd() {
   const r = scoreEnd(G.stones);
+  // Every stone resting in the house freezes into next end's guard line
+  // (none after the final end — the match is decided first).
+  G.frozenNext = G.end < ENDS ? frozenGuardsFrom(G.stones) : [];
   G.endsWon.push(r);
   if (r.team) {
     G.score[r.team] += r.points;
     G.hammer = r.team === 'you' ? 'cpu' : 'you';   // hammer passes to the team that did not score
-    say(r.team === 'you' ? `You score ${r.points}! 🎉` : `CPU scores ${r.points}.`, 4.5);
+    say((r.team === 'you' ? `You score ${r.points}! 🎉` : `CPU scores ${r.points}.`) +
+      (G.frozenNext.length ? ` ❄ ${G.frozenNext.length} house stone${G.frozenNext.length > 1 ? 's freeze' : ' freezes'} as guard${G.frozenNext.length > 1 ? 's' : ''} next end!` : ''), 4.5);
     if (r.team === 'you') cheer(r.points >= 3);
-  } else { say('Blank end — no score, hammer stays.', 4.5); }
+  } else {
+    say('Blank end — no score, hammer stays.' +
+      (G.frozenNext.length ? ` ❄ ${G.frozenNext.length} frozen guard${G.frozenNext.length > 1 ? 's' : ''} next end!` : ''), 4.5);
+  }
   G.state = 'end'; G.endTimer = 4.2;
 }
 function update(dt) {
@@ -116,7 +130,7 @@ function stonePips(x, y, team) {
   }
 }
 function drawHUD() {
-  panel(18, 84, 252, 148);
+  panel(18, 84, 252, 166);
   ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 25px system-ui';
   ctx.fillText(`END ${G.end} / ${ENDS}`, 36, 118);
   ctx.font = '800 21px system-ui'; ctx.fillStyle = '#fc8181';
@@ -126,7 +140,13 @@ function drawHUD() {
   ctx.fillText(`🔨 Hammer: ${G.hammer === 'you' ? 'YOU' : 'CPU'}`, 36, 178);
   const live = scoreEnd(G.stones);
   ctx.fillText(live.team ? `Shot stone: ${live.team === 'you' ? 'YOU' : 'CPU'} (+${live.points})` : 'House is empty', 36, 202);
-  stonePips(42, 222, 'you'); stonePips(162, 222, 'cpu');
+  const frozen = G.stones.filter(s => s.live && s.frozen).length;
+  if (frozen) {
+    ctx.fillStyle = '#7dd3fc'; ctx.font = '800 14px system-ui';
+    ctx.fillText(`❄ ${frozen} frozen guard${frozen > 1 ? 's' : ''} · blue ice · immovable`, 36, 222);
+    ctx.font = '700 16px system-ui';
+  }
+  stonePips(42, 240, 'you'); stonePips(162, 240, 'cpu');
   // End-by-end strip
   panel(1010, 84, 252, 92);
   ctx.fillStyle = '#fff'; ctx.font = '800 16px system-ui'; ctx.fillText('ENDS', 1028, 110);
@@ -177,10 +197,12 @@ function drawTitle() {
     'A / D  choose curl direction — the stone bends as it slows',
     '🧹  Hold SPACE or scrub the mouse to sweep: longer, straighter',
     'Draw to the button, guard your shot stone, or take theirs out.',
+    '❄ Stones left in the house freeze into guards next end —',
+    'immovable, on blue ice. Curl around them!',
     'Only the closest team scores. Hammer 🔨 throws last.'];
-  lines.forEach((l, i) => ctx.fillText(l, W / 2, 326 + i * 36));
+  lines.forEach((l, i) => ctx.fillText(l, W / 2, 314 + i * 31));
   ctx.fillStyle = '#68d391'; ctx.font = '900 27px system-ui';
-  ctx.fillText('Click or press SPACE to play', W / 2, 532);
+  ctx.fillText('Click or press SPACE to play', W / 2, 548);
   ctx.textAlign = 'left';
 }
 function drawOver() {
@@ -199,6 +221,7 @@ function drawOver() {
 }
 function draw() {
   drawArena(ctx, G.time);
+  drawFrozenIce(ctx, G.stones, G.time);   // blue-ice patches under frozen guards
   drawBrushTrail(ctx, G.stones);
   if (G.state === 'aim' && G.turn === 'you') drawAim(ctx, G.aimAngle, G.power, G.spin);
   const sorted = [...G.stones].sort((a, b) => b.y - a.y);
@@ -212,12 +235,14 @@ function draw() {
   if (G.state === 'over') drawOver();
   if (G.paused) { ctx.fillStyle = '#fff'; ctx.font = '900 40px system-ui'; ctx.textAlign = 'center'; ctx.fillText('PAUSED — P to resume', W / 2, 380); ctx.textAlign = 'left'; }
   if (G.help) {
-    panel(340, 170, 600, 360); ctx.fillStyle = '#fff'; ctx.font = '700 20px system-ui';
+    panel(340, 150, 600, 420); ctx.fillStyle = '#fff'; ctx.font = '700 20px system-ui';
     ['Mouse aim · hold/release weight · A/D curl', 'SPACE / scrub mouse: sweep (longer, straighter)',
      'P pause · M mute · R restart · H help', '',
      'Scoring: closest stone wins the end; one point per',
      'stone closer than the opponent\'s best. Stones must',
-     'cross the hog line. Hammer throws last each end.']
+     'cross the hog line. Hammer throws last each end.',
+     '❄ House stones freeze into immovable guards on',
+     'blue ice next end; frozen guards never score.']
       .forEach((l, i) => ctx.fillText(l, 380, 230 + i * 38));
   }
 }
@@ -263,7 +288,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { if (e.code === 'Space') releasePress(); });
 
 // ---------- Screenshot scenes (deterministic, for the dossier) ----------
-function stoneAt(team, x, y) { const s = makeStone(team, x, y); G.stones.push(s); return s; }
+function stoneAt(team, x, y, frozen = false) { const s = makeStone(team, x, y, frozen); G.stones.push(s); return s; }
 function setupShot(kind) {
   G.state = 'aim'; G.end = 3; G.score = { you: 4, cpu: 3 }; G.hammer = 'you';
   G.endsWon = [{ team: 'you', points: 2 }, { team: 'cpu', points: 3 }];
@@ -272,21 +297,24 @@ function setupShot(kind) {
   stoneAt('cpu', -0.52, SHEET.houseY - 0.38);
   stoneAt('you', 0.85, SHEET.houseY - 0.55);
   stoneAt('cpu', 0.42, SHEET.houseY + 0.78);
-  stoneAt('you', -0.25, SHEET.houseY - 2.6);          // guard
+  // Last end's house stones, frozen into this end's guard line on blue ice.
+  stoneAt('you', -0.25, SHEET.houseY - 2.5, true);
+  stoneAt('cpu', 0.62, SHEET.houseY - 2.92, true);
+  stoneAt('you', -1.05, SHEET.houseY - 3.34, true);
   stoneAt('cpu', -1.15, SHEET.houseY + 0.35);
   if (kind === 'play') {
     const s = stoneAt('you', -0.35, 24.5); s.vy = 4; s.spin = 1;
     for (let i = 0; i < 26; i++) s.trail.push({ x: -0.35 - i * 0.012, y: 25.1 - i * 0.55, life: 1 - i / 30 });
     G.active = s; G.state = 'sliding'; G.sweeping = true; G.thrown.you = 5;
-    say('🧹 Sweep! Bending it around the guard…', 99);
+    say('🧹 Sweep! Bending it around the ❄ frozen guards…', 99);
   } else if (kind === 'end') {
     G.state = 'end'; G.endTimer = 99; G.thrown = { you: 6, cpu: 6 };
     stoneAt('you', -0.12, SHEET.houseY - 0.2); stoneAt('cpu', 1.35, SHEET.houseY - 0.9);
     G.endsWon.push({ team: 'you', points: 2 }); G.score.you = 6;
-    say('End 3: You score 2! 🎉 Hammer passes to CPU', 99);
+    say('End 3: You score 2! 🎉 ❄ House stones freeze as guards next end!', 99);
   } else {
     G.aimAngle = 0.012; G.spin = 1; G.charging = true; G.power = 0.68;
-    say('End 3 — your hammer stone. Draw for two!', 99);
+    say('End 3 — ❄ frozen guards on blue ice. Curl around them!', 99);
   }
 }
 if (shotMode) setupShot(shotMode);

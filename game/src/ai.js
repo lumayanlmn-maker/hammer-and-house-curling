@@ -2,8 +2,9 @@
 import { SHEET, distToButton, weightFor } from './physics.js';
 
 export function planShot(stones, stonesLeft, hasHammer, rand) {
-  const mine = stones.filter(s => s.live && s.team === 'cpu').sort((a, b) => distToButton(a) - distToButton(b));
-  const theirs = stones.filter(s => s.live && s.team === 'you').sort((a, b) => distToButton(a) - distToButton(b));
+  // Frozen guards block the line but are not shot stones to take out.
+  const mine = stones.filter(s => s.live && !s.frozen && s.team === 'cpu').sort((a, b) => distToButton(a) - distToButton(b));
+  const theirs = stones.filter(s => s.live && !s.frozen && s.team === 'you').sort((a, b) => distToButton(a) - distToButton(b));
   const shot = [...mine, ...theirs].sort((a, b) => distToButton(a) - distToButton(b))[0];
   const lastStone = stonesLeft === 1;
   let kind = 'draw', targetX = 0, targetY = SHEET.houseY, extra = 0;
