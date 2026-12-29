@@ -9,6 +9,10 @@ arena view of the full sheet and house, granite stones with handles and
 shadows, two sweepers with a glowing brush trail, and a CPU skip that reads
 the house and calls draws, guards, freezes and take-outs. Four ends, six
 stones each, standard scoring, hammer to the team that did not score.
+Twist: every stone resting in the house when an end finishes freezes into
+an immovable guard on a marked blue-ice patch for the next end — frozen
+guards never score, stones bounce off them, and the line has to be curled
+around or played through the gaps.
 
 Aim with the mouse, hold and release to set weight (the draw-weight marker
 shows the button), pick curl with A/D — the stone bends more as it slows —
