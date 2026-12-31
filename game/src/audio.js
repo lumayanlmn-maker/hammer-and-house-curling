@@ -1,4 +1,4 @@
-// Procedural ice sounds: stone rumble, granite clack, brush swish, crowd swell.
+// Procedural sounds: stone rumble, granite clack, meltwater splash, crowd swell.
 let ctx = null, muted = false, rumble = null;
 export function toggleMute() { muted = !muted; if (rumble) rumble.gain.value = 0; return muted; }
 function ensure() {
@@ -41,4 +41,17 @@ export function cheer(big = false) {
   g.gain.exponentialRampToValueAtTime(big ? 0.16 : 0.07, c.currentTime + 0.25);
   g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.4);
   src.connect(f).connect(g).connect(c.destination); src.start(); src.stop(c.currentTime + 1.5);
+}
+// A stone drowning in the meltwater: filtered noise burst sinking in pitch.
+export function splash() {
+  const c = ensure(); if (!c || muted) return;
+  const src = c.createBufferSource(); src.buffer = noiseBuffer(c);
+  const f = c.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(1400, c.currentTime);
+  f.frequency.exponentialRampToValueAtTime(220, c.currentTime + 0.55);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.001, c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.2, c.currentTime + 0.06);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.7);
+  src.connect(f).connect(g).connect(c.destination); src.start(); src.stop(c.currentTime + 0.75);
 }

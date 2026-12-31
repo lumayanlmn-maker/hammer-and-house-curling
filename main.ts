@@ -1,4 +1,4 @@
-// Hammer & House hand-in (Node 22, standard library only): copies game/ and
+// Meltdown House hand-in (Node 22, standard library only): copies game/ and
 // screenshots/ beside this file to /output and writes /output/dossier.json
 // with the vendored make.fun library. Locally:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts

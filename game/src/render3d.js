@@ -1,5 +1,6 @@
-// Elevated 3D arena renderer: perspective ice sheet, house, granite stones
-// with handles and shadows, sweepers with a glowing brush trail, crowd stands.
+// Elevated 3D arena renderer: perspective ice sheet, a house melting into
+// open water around a shrinking island, granite stones with handles and
+// shadows, sweepers with a glowing brush trail, crowd stands.
 import { SHEET } from './physics.js';
 
 export const W = 1280, H = 720;
@@ -21,7 +22,7 @@ function ellipseAt(ctx, x, y, rx, ry, fill) {
   ctx.fillStyle = fill; ctx.fill(); return p;
 }
 
-export function drawArena(ctx, time) {
+export function drawArena(ctx, time, meltR = SHEET.houseRadii[0]) {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#0a1f3d'); sky.addColorStop(0.45, '#12325e'); sky.addColorStop(1, '#071426');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
@@ -41,9 +42,9 @@ export function drawArena(ctx, time) {
     ctx.globalAlpha = 1;
   }
   ctx.fillStyle = '#f4b942'; ctx.font = '900 30px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText('HAMMER & HOUSE', W / 2, 46);
+  ctx.fillText('🌊 MELTDOWN HOUSE', W / 2, 46);
   ctx.fillStyle = '#bcd6f5'; ctx.font = '600 15px system-ui';
-  ctx.fillText('3 D   C U R L I N G   C H A M P I O N S H I P', W / 2, 68);
+  ctx.fillText('T H E   H O U S E   M E L T S   E V E R Y   E N D', W / 2, 68);
   // Ice sheet with pebble sparkle and side boards.
   const tl = project(-SHEET.halfWidth - 0.55, SHEET.length), tr = project(SHEET.halfWidth + 0.55, SHEET.length);
   const bl = project(-SHEET.halfWidth - 0.55, 0), br = project(SHEET.halfWidth + 0.55, 0);
@@ -72,7 +73,7 @@ export function drawArena(ctx, time) {
   line(SHEET.hogY, '#d23b3b', 5); line(SHEET.houseY, 'rgba(40,90,150,.6)', 2); line(SHEET.backY, 'rgba(40,90,150,.6)', 2);
   // Painted ice logos and distance markers down the sheet.
   ctx.textAlign = 'center';
-  for (const [y, label, color] of [[9, 'HAMMER & HOUSE', 'rgba(28,77,130,.34)'], [19, '★ 3D CURLING ★', 'rgba(197,48,48,.30)'], [27, 'SWEEP!', 'rgba(28,77,130,.34)']]) {
+  for (const [y, label, color] of [[9, 'MELTDOWN HOUSE', 'rgba(28,77,130,.34)'], [19, '★ DON’T DROWN ★', 'rgba(197,48,48,.30)'], [27, 'SWEEP!', 'rgba(28,77,130,.34)']]) {
     const p = project(0, y);
     ctx.fillStyle = color; ctx.font = `900 ${Math.round(p.scale * 0.34)}px system-ui`;
     ctx.fillText(label, p.x, p.y);
@@ -81,34 +82,64 @@ export function drawArena(ctx, time) {
   for (const y of [10, 20, 30]) { const p = project(-SHEET.halfWidth + 0.25, y); ctx.fillText(`${y}m`, p.x, p.y); }
   const hack = project(0, SHEET.hackY);
   ctx.fillStyle = '#24425f'; ctx.fillRect(hack.x - 26, hack.y - 4, 52, 8);
-  // The house: blue, white, red rings and the button.
+  // The house, melting: the ring it has lost is open blue water with
+  // ripples and foam; what is left is an island of blue, white and red
+  // rings around the button, smaller every end.
+  const full = SHEET.houseRadii[0];
+  if (meltR < full) {
+    const c = project(0, SHEET.houseY);
+    const water = ctx.createRadialGradient(c.x, c.y, meltR * c.scale * 0.4, c.x, c.y, full * c.scale);
+    water.addColorStop(0, '#1d7fd1'); water.addColorStop(0.75, '#0f5fa8'); water.addColorStop(1, '#0a4a86');
+    ellipseAt(ctx, 0, SHEET.houseY, full, full, water);
+    // Ripples drifting across the meltwater.
+    ctx.strokeStyle = 'rgba(190,235,255,.55)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 7; i++) {
+      const rr = meltR + 0.18 + ((i * 0.23 + time * 0.07) % Math.max(0.2, full - meltR - 0.1));
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, rr * c.scale, rr * c.scale * 0.52, 0, Math.PI * (0.15 + i * 0.22), Math.PI * (0.75 + i * 0.22));
+      ctx.stroke();
+    }
+    // Foam lapping the island edge and the outer shore.
+    for (const rr of [meltR + 0.03, full - 0.02]) {
+      ctx.strokeStyle = 'rgba(240,252,255,.9)'; ctx.lineWidth = 3; ctx.setLineDash([9, 7]);
+      ctx.lineDashOffset = -time * 14;
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, rr * c.scale, rr * c.scale * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // Warning buoys bobbing where the house used to be.
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + 0.4, rr = (meltR + full) / 2;
+      const p = project(Math.cos(a) * rr, SHEET.houseY + Math.sin(a) * rr);
+      const bob = Math.sin(time * 2.4 + i * 1.7) * 2;
+      ctx.fillStyle = i % 2 ? '#f6c90e' : '#e53e3e';
+      ctx.beginPath(); ctx.arc(p.x, p.y + bob, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(p.x - 5, p.y + bob - 1.5, 10, 3);
+    }
+  }
   const rings = ['#2b6cb0', '#f7fafc', '#c53030', '#f7fafc'];
-  SHEET.houseRadii.forEach((r, i) => ellipseAt(ctx, 0, SHEET.houseY, r, r, rings[i]));
+  [meltR, meltR * 0.66, meltR * 0.34, Math.max(0.07, meltR * 0.1)]
+    .forEach((r, i) => ellipseAt(ctx, 0, SHEET.houseY, r, r, rings[i]));
   const btn = project(0, SHEET.houseY);
   ctx.fillStyle = '#1a365d'; ctx.beginPath(); ctx.arc(btn.x, btn.y, 4, 0, Math.PI * 2); ctx.fill();
 }
 
-// Blue-ice marker under every frozen guard: a bright frozen patch, a
-// crystalline ring and a snowflake, so last end's house stones read at a
-// glance as immovable guards rather than stones in play.
-export function drawFrozenIce(ctx, stones, time = 0) {
+// Ripples and bubbles around every drowned stone, so a wreck in the
+// meltwater reads at a glance as lost — not a stone still in play.
+export function drawMeltwater(ctx, stones, time = 0) {
   for (const s of stones) {
-    if (!s.live || !s.frozen) continue;
-    const p = project(s.x, s.y), r = Math.max(20, SHEET.stoneR * p.scale * 2.5);
-    const patch = ctx.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
-    patch.addColorStop(0, 'rgba(64,180,255,.85)');
-    patch.addColorStop(0.62, 'rgba(30,130,240,.55)');
-    patch.addColorStop(1, 'rgba(30,130,240,0)');
-    ctx.fillStyle = patch;
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = `rgba(190,235,255,${0.75 + 0.25 * Math.sin(time * 3 + s.x * 4)})`;
-    ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]);
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 0.82, r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#eaf7ff'; ctx.font = `900 ${Math.max(13, r * 0.55)}px system-ui`;
-    ctx.textAlign = 'center';
-    ctx.fillText('❄', p.x + r * 0.78, p.y - r * 0.28);
-    ctx.textAlign = 'left';
+    if (!s.live || !s.drowned) continue;
+    const p = project(s.x, s.y), r = Math.max(20, SHEET.stoneR * p.scale * 2.6);
+    for (let i = 0; i < 3; i++) {
+      const rr = r * (0.55 + i * 0.3 + 0.08 * Math.sin(time * 2 + i + s.x * 5));
+      ctx.strokeStyle = `rgba(200,240,255,${0.75 - i * 0.2})`; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, rr, rr * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(230,250,255,.85)';
+    for (let i = 0; i < 5; i++) {
+      const bx = p.x + Math.sin(time * 1.8 + i * 2.4 + s.y) * r * 0.55;
+      const by = p.y - ((time * 14 + i * 9) % 22);
+      ctx.beginPath(); ctx.arc(bx, by, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
   }
 }
 
@@ -148,14 +179,18 @@ export function drawStone(ctx, s, highlight) {
   ctx.stroke();
   ctx.fillStyle = color;
   ctx.beginPath(); ctx.ellipse(top.x, top.y - r * 0.08, r * 0.34, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
-  if (s.frozen) {
-    // Frost shell over the granite: pale blue dome, icy rim, snow cap.
-    ctx.fillStyle = 'rgba(150,215,255,.48)';
-    ctx.beginPath(); ctx.ellipse(top.x, top.y, r * 1.02, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#bfe9ff'; ctx.lineWidth = Math.max(2, r * 0.14);
-    ctx.beginPath(); ctx.ellipse(base.x, base.y, r * 1.08, r * 0.54, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.92)';
-    ctx.beginPath(); ctx.ellipse(top.x - r * 0.28, top.y - r * 0.3, r * 0.34, r * 0.13, -0.35, 0, Math.PI * 2); ctx.fill();
+  if (s.drowned) {
+    // Half-sunk in the meltwater: blue wash over the granite, waterline
+    // foam, and the verdict stamped above the wreck.
+    ctx.fillStyle = 'rgba(18,110,190,.55)';
+    ctx.beginPath(); ctx.ellipse(base.x, base.y, r * 1.05, r * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,252,255,.95)'; ctx.lineWidth = Math.max(2, r * 0.13);
+    ctx.beginPath(); ctx.ellipse(base.x, base.y, r * 1.12, r * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = `900 ${Math.max(13, r * 0.62)}px system-ui`; ctx.textAlign = 'center';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(4,32,64,.85)';
+    ctx.strokeText('DROWNED', base.x, top.y - r * 1.15);
+    ctx.fillStyle = '#bfe9ff'; ctx.fillText('DROWNED', base.x, top.y - r * 1.15);
+    ctx.textAlign = 'left';
   }
   if (highlight) {
     ctx.strokeStyle = '#57c7ff'; ctx.lineWidth = 3;
