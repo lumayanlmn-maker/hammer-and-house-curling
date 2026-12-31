@@ -42,7 +42,8 @@ export function cheer(big = false) {
   g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.4);
   src.connect(f).connect(g).connect(c.destination); src.start(); src.stop(c.currentTime + 1.5);
 }
-// A stone drowning in the meltwater: filtered noise burst sinking in pitch.
+// A stone drowning in the meltwater: a filtered noise burst that sinks
+// in pitch as the stone goes under.
 export function splash() {
   const c = ensure(); if (!c || muted) return;
   const src = c.createBufferSource(); src.buffer = noiseBuffer(c);

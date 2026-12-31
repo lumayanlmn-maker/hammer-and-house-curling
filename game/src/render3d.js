@@ -123,8 +123,8 @@ export function drawArena(ctx, time, meltR = SHEET.houseRadii[0]) {
   ctx.fillStyle = '#1a365d'; ctx.beginPath(); ctx.arc(btn.x, btn.y, 4, 0, Math.PI * 2); ctx.fill();
 }
 
-// Ripples and bubbles around every drowned stone, so a wreck in the
-// meltwater reads at a glance as lost — not a stone still in play.
+// Ripples and rising bubbles around every drowned stone, so a wreck in
+// the meltwater reads at a glance as lost — not a stone still in play.
 export function drawMeltwater(ctx, stones, time = 0) {
   for (const s of stones) {
     if (!s.live || !s.drowned) continue;
